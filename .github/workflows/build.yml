@@ -25,7 +25,7 @@ jobs:
       - name: Download & Run pluginval
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Invoke-WebRequest -Uri "[https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip](https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip)" -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval_bin
           ./pluginval_bin/pluginval.exe --strictness-level 5 --validate-in-process --validate "build/Tura_artefacts/Release/VST3/Tura.vst3"
 
@@ -35,4 +35,4 @@ jobs:
           path: build/Tura_artefacts/Release/VST3/
 ```[cite: 14]
 
-<FollowUp label="Want help uploading the remaining Tura files after fixing build.yml?" query="Yes, show me how to add CMakeLists.txt, Source, Styles, and Schema to the TURA repository."/>
+<FollowUp label="Want steps to upload CMakeLists.txt, Source, Styles, and Schema now?" query="Yes, show me how to upload CMakeLists.txt, Source, Styles, and Schema into the TURA repository."/>
