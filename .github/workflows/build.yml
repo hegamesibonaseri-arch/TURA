@@ -33,6 +33,3 @@ jobs:
         with:
           name: Tura-VST3-Windows
           path: build/Tura_artefacts/Release/VST3/
-```[cite: 14]
-
-<FollowUp label="Want steps to upload CMakeLists.txt, Source, Styles, and Schema now?" query="Yes, show me how to upload CMakeLists.txt, Source, Styles, and Schema into the TURA repository."/>
