@@ -35,7 +35,4 @@ jobs:
           path: build/Tura_artefacts/Release/VST3/
 ```[cite: 14]
 
-4. Click **Commit changes...** (top right) → **Commit changes**.
-5. Note: The build will fail until `CMakeLists.txt`, `Source/`, `Styles/`, and `Schema/` are also in the repo[cite: 14]. Once those files are uploaded to the root of `hegamesibonaseri-arch/TURA`, go to the **Actions** tab and click **Re-run all jobs** (or push a change) to build `Tura.vst3`[cite: 14, 15].
-
-<FollowUp label="Want help uploading the remaining Tura files to the repo?" query="Yes, walk me through adding CMakeLists.txt, Source, Styles, and Schema to the TURA repository."/>
+<FollowUp label="Want help uploading the remaining Tura files after fixing build.yml?" query="Yes, show me how to add CMakeLists.txt, Source, Styles, and Schema to the TURA repository."/>
