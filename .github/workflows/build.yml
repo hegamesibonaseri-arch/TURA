@@ -1,0 +1,41 @@
+name: Build VST3
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE FetchContent
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-juce-8.0.4-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DTURA_BUILD_STANDALONE=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Download & Run pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval_bin
+          ./pluginval_bin/pluginval.exe --strictness-level 5 --validate-in-process --validate "build/Tura_artefacts/Release/VST3/Tura.vst3"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tura-VST3-Windows
+          path: build/Tura_artefacts/Release/VST3/
+```[cite: 14]
+
+4. Click **Commit changes...** (top right) → **Commit changes**.
+5. Note: The build will fail until `CMakeLists.txt`, `Source/`, `Styles/`, and `Schema/` are also in the repo[cite: 14]. Once those files are uploaded to the root of `hegamesibonaseri-arch/TURA`, go to the **Actions** tab and click **Re-run all jobs** (or push a change) to build `Tura.vst3`[cite: 14, 15].
+
+<FollowUp label="Want help uploading the remaining Tura files to the repo?" query="Yes, walk me through adding CMakeLists.txt, Source, Styles, and Schema to the TURA repository."/>
