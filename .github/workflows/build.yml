@@ -17,7 +17,7 @@ jobs:
           key: ${{ runner.os }}-juce-8.0.4-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DTURA_BUILD_STANDALONE=OFF
+        run: cmake -B build -A x64 -DTURA_BUILD_STANDALONE=OFF
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -25,7 +25,7 @@ jobs:
       - name: Download & Run pluginval
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "[https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip](https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip)" -OutFile pluginval.zip
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval_bin
           ./pluginval_bin/pluginval.exe --strictness-level 5 --validate-in-process --validate "build/Tura_artefacts/Release/VST3/Tura.vst3"
 
