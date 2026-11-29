@@ -1,0 +1,38 @@
+{
+  "id": "afrobeats",
+  "name": "Afrobeats",
+  "bpmRange": [95, 115],
+  "bpmDefault": 102,
+  "swing": 0.15,
+  "extensions": { "seventh": 0.25, "add9": 0.2, "sus": 0.05 },
+  "progressions": [
+    { "name": "Sunny four",  "degrees": ["I", "vi", "IV", "V"],   "weight": 3, "barsPerChord": 1 },
+    { "name": "Gbedu loop",  "degrees": ["IV", "V", "I", "vi"],   "weight": 2, "barsPerChord": 1 },
+    { "name": "Smooth turn", "degrees": ["ii7", "V", "I", "IV"],  "weight": 1, "barsPerChord": 1 }
+  ],
+  "parts": {
+    "keys": {
+      "mode": "chord", "register": [60, 80],
+      "humanize": { "timingMs": 9, "velocity": 8, "strumMs": 8 },
+      "patterns": [
+        { "name": "Offbeat stabs", "events": [[2,2,84],[6,2,78],[10,2,84],[14,2,76]] },
+        { "name": "Bouncy",        "events": [[0,2,80],[3,1,66],[6,2,82],[8,2,80],[11,1,66],[14,2,74]] }
+      ]
+    },
+    "bass": {
+      "mode": "root", "register": [29, 41],
+      "humanize": { "timingMs": 7, "velocity": 6 },
+      "patterns": [
+        { "name": "Anchor",  "events": [[0,3,100],[8,3,94]] },
+        { "name": "Walking", "events": [[0,3,102],[6,2,86],[8,3,96],[12,2,86],[14,1,70,0.6,1]] }
+      ]
+    },
+    "guitar": {
+      "mode": "strum", "register": [60, 79],
+      "humanize": { "timingMs": 9, "velocity": 9, "strumMs": 14 },
+      "patterns": [
+        { "name": "Highlife strum", "events": [[0,2,85],[3,1,68],[6,2,80],[8,2,85],[11,1,66],[14,2,76]] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "edm_main_room",
+  "name": "EDM Main Room (Guetta / Garrix-style)",
+  "bpmRange": [124, 130],
+  "bpmDefault": 128,
+  "swing": 0,
+  "extensions": { "seventh": 0.15, "add9": 0.15, "sus": 0.1 },
+  "progressions": [
+    { "name": "Minor lift",   "degrees": ["i", "bVI", "iv", "bVII"],        "weight": 3 },
+    { "name": "Anthem loop",  "degrees": ["bVI", "bVII", "v", "i", "bVII"], "weight": 2 },
+    { "name": "Pop four",     "degrees": ["I", "V", "vi", "IV"],            "weight": 2 }
+  ],
+  "parts": {
+    "keys": {
+      "mode": "chord", "register": [55, 79],
+      "humanize": { "timingMs": 5, "velocity": 5 },
+      "patterns": [
+        { "name": "Sustained", "events": [[0, 16, 85]] },
+        { "name": "Stabs",     "events": [[0,3,100],[3,3,85],[6,2,92],[10,3,92],[12,4,86]] }
+      ]
+    },
+    "bass": {
+      "mode": "root", "register": [31, 43],
+      "humanize": { "timingMs": 4, "velocity": 4 },
+      "patterns": [
+        { "name": "Offbeat", "events": [[2,2,100],[6,2,100],[10,2,100],[14,2,100]] },
+        { "name": "Rolling", "events": [[0,2,104],[2,2,96],[4,2,100],[6,2,96],[8,2,104],[10,2,96],[12,2,100],[14,2,96]] }
+      ]
+    },
+    "guitar": {
+      "mode": "arp", "register": [64, 88],
+      "humanize": { "timingMs": 4, "velocity": 6 },
+      "patterns": [
+        { "name": "Verse arp 8ths", "events": [[0,2,82],[2,2,66],[4,2,76],[6,2,66],[8,2,82],[10,2,66],[12,2,76],[14,2,66]] }
+      ]
+    }
+  }
+}

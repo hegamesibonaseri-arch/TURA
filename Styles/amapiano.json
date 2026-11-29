@@ -1,0 +1,34 @@
+{
+  "id": "amapiano",
+  "name": "Amapiano (Private School)",
+  "bpmRange": [108, 115],
+  "bpmDefault": 112,
+  "swing": 0.1,
+  "extensions": { "seventh": 0.4, "add9": 0.3, "sus": 0.05 },
+  "progressions": [
+    { "name": "Jazzy minor", "degrees": ["i7", "iv9", "bVImaj7", "bVII9"], "weight": 3, "barsPerChord": 1 },
+    { "name": "Soulful ii-V", "degrees": ["ii7", "V7", "Imaj7", "vi7"],     "weight": 2, "barsPerChord": 1 }
+  ],
+  "parts": {
+    "keys": {
+      "mode": "chord", "register": [52, 76],
+      "humanize": { "timingMs": 11, "velocity": 9, "strumMs": 10 },
+      "patterns": [
+        { "name": "Sparse piano",  "events": [[0,3,80],[7,2,72],[10,3,78]] },
+        { "name": "Clap and tap",  "events": [[0,3,80],[4,2,68],[7,2,74],[10,3,80],[14,2,66]] }
+      ]
+    },
+    "bass": {
+      "mode": "root", "register": [31, 48],
+      "humanize": { "timingMs": 7, "velocity": 6 },
+      "patterns": [
+        { "name": "Log drum lite", "events": [[0,2,110],[6,2,100],[11,2,98,1.0,1]] },
+        { "name": "Log drum bounce", "events": [[0,2,110],[3,1,90,0.8,1],[6,2,100],[10,1,85,0.7],[11,2,100,1.0,1],[14,1,90]] }
+      ]
+    },
+    "guitar": {
+      "enabled": false, "mode": "arp", "register": [64, 84],
+      "patterns": [ { "name": "Pluck", "events": [[0,2,64],[4,2,58],[8,2,64],[12,2,58]] } ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "zimmer_cinematic",
+  "name": "Cinematic (Zimmer-style)",
+  "bpmRange": [60, 100],
+  "bpmDefault": 78,
+  "swing": 0,
+  "extensions": { "seventh": 0.15, "add9": 0.2, "sus": 0.1 },
+  "progressions": [
+    { "name": "Epic minor loop", "degrees": ["i", "bVI", "bIII", "bVII"], "weight": 3, "barsPerChord": 1 },
+    { "name": "Slow rise",       "degrees": ["i", "bVII", "bVI", "bVII"], "weight": 2, "barsPerChord": 2 },
+    { "name": "Dark turn",       "degrees": ["i", "bVI", "iv", "V"],      "weight": 1, "barsPerChord": 1 }
+  ],
+  "parts": {
+    "keys": {
+      "mode": "chord", "register": [48, 72],
+      "humanize": { "timingMs": 14, "velocity": 6, "strumMs": 12 },
+      "patterns": [
+        { "name": "Whole-bar pad", "events": [[0, 16, 70]] },
+        { "name": "Two pulses",    "events": [[0, 8, 74], [8, 8, 66]] }
+      ]
+    },
+    "bass": {
+      "mode": "root", "register": [28, 40],
+      "humanize": { "timingMs": 10, "velocity": 5 },
+      "patterns": [
+        { "name": "Pedal whole", "events": [[0, 16, 92]] },
+        { "name": "Driving 8ths", "events": [[0,2,96],[2,2,80],[4,2,88],[6,2,80],[8,2,94],[10,2,80],[12,2,88],[14,2,80]] }
+      ]
+    },
+    "guitar": {
+      "mode": "arp", "register": [60, 84],
+      "humanize": { "timingMs": 6, "velocity": 6 },
+      "patterns": [
+        { "name": "Ostinato 8ths", "events": [[0,2,74],[2,2,62],[4,2,68],[6,2,62],[8,2,74],[10,2,62],[12,2,68],[14,2,62]] }
+      ]
+    }
+  }
+}

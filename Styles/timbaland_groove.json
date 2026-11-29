@@ -1,0 +1,35 @@
+{
+  "id": "timbaland_groove",
+  "name": "Hip-Hop / R&B Groove (Timbaland-style)",
+  "bpmRange": [88, 118],
+  "bpmDefault": 100,
+  "swing": 0.5,
+  "extensions": { "seventh": 0.25, "add9": 0.1, "sus": 0.05 },
+  "progressions": [
+    { "name": "One-chord loop", "degrees": ["i"],              "weight": 2, "barsPerChord": 4 },
+    { "name": "Two-chord sway", "degrees": ["i", "bVI"],        "weight": 2, "barsPerChord": 2 },
+    { "name": "Minor turn",     "degrees": ["i", "iv", "bVI", "i"], "weight": 1, "barsPerChord": 1 }
+  ],
+  "parts": {
+    "keys": {
+      "mode": "chord", "register": [52, 72],
+      "humanize": { "timingMs": 10, "velocity": 8, "strumMs": 6 },
+      "patterns": [
+        { "name": "Sparse stabs", "events": [[0,2,92],[6,2,84],[11,2,80]] },
+        { "name": "Off-kilter",   "events": [[0,1,95],[3,1,80],[6,2,90],[11,1,85],[14,1,75]] }
+      ]
+    },
+    "bass": {
+      "mode": "root", "register": [26, 38],
+      "humanize": { "timingMs": 8, "velocity": 6, "pushMs": 4 },
+      "patterns": [
+        { "name": "808 simple",  "events": [[0,4,110],[10,4,100]] },
+        { "name": "808 bounce",  "events": [[0,3,112],[6,2,96],[10,4,102],[14,1,72,0.6,1]] }
+      ]
+    },
+    "guitar": {
+      "enabled": false, "mode": "arp", "register": [64, 84],
+      "patterns": [ { "name": "Pluck", "events": [[0,1,70],[2,1,60],[4,1,66],[6,1,60]] } ]
+    }
+  }
+}
