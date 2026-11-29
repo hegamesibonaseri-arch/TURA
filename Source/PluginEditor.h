@@ -72,17 +72,18 @@ public:
         else if (isHighlighted) { fill = fill.brighter (0.08f);     border = juce::Colour (0xffd4af37); }
 
         g.setColour (fill);
-        g.fillRoundedRectangle (bounds, 8.0f);
+        g.fillRoundedRectangle (bounds, 7.0f);
         g.setColour (border);
-        g.drawRoundedRectangle (bounds, 8.0f, 1.4f);
+        g.drawRoundedRectangle (bounds, 7.0f, 1.3f);
     }
 };
 
-// Gold bar you drag into the DAW timeline: it hands the DAW a real .mid file.
+// Gold drag bar (partFilter = -1 for All, 0 = Keys, 1 = Bass, 2 = Guitar)
 class DragHandle : public juce::Component
 {
 public:
-    explicit DragHandle (TuraProcessor& p) : proc (p)
+    DragHandle (TuraProcessor& p, const juce::String& labelText, int partIndex = -1, bool compactStyle = false)
+        : proc (p), text (labelText), partFilter (partIndex), compact (compactStyle)
     {
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     }
@@ -90,6 +91,23 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto bounds = getLocalBounds().toFloat().reduced (1.0f);
+        if (compact)
+        {
+            auto fill = juce::Colour (0xff241f14);
+            auto border = juce::Colour (0xffd4af37);
+            if (dragging)     fill = fill.darker (0.25f);
+            else if (hovered) fill = fill.brighter (0.15f);
+
+            g.setColour (fill);
+            g.fillRoundedRectangle (bounds, 6.0f);
+            g.setColour (border);
+            g.drawRoundedRectangle (bounds, 6.0f, 1.2f);
+            g.setColour (juce::Colour (0xfff5efe0));
+            g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+            g.drawText (text, getLocalBounds(), juce::Justification::centred);
+            return;
+        }
+
         auto topCol = juce::Colour (0xfff2cf66);
         auto botCol = juce::Colour (0xffb88a1e);
 
@@ -100,8 +118,8 @@ public:
         g.fillRoundedRectangle (bounds, 8.0f);
 
         g.setColour (juce::Colour (0xff0b0b0e));
-        g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
-        g.drawText ("Drag MIDI to your DAW", getLocalBounds(), juce::Justification::centred);
+        g.setFont (juce::FontOptions (14.5f, juce::Font::bold));
+        g.drawText (text, getLocalBounds(), juce::Justification::centred);
     }
 
     void mouseEnter (const juce::MouseEvent&) override { hovered = true; repaint(); }
@@ -112,7 +130,7 @@ public:
         if (dragging || e.getDistanceFromDragStart() < 6) return;
         dragging = true;
         repaint();
-        auto f = proc.exportMidiToTemp();
+        auto f = proc.exportMidiToTemp (partFilter);
         if (f.existsAsFile())
             juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
         dragging = false;
@@ -121,6 +139,9 @@ public:
 
 private:
     TuraProcessor& proc;
+    juce::String text;
+    int partFilter = -1;
+    bool compact = false;
     bool dragging = false;
     bool hovered = false;
 };
@@ -136,6 +157,7 @@ public:
 private:
     void timerCallback() override;
     void saveMidiWithDialog();
+    void updateHistoryButtons();
 
     TuraLookAndFeel lookAndFeel;
     TuraProcessor& proc;
@@ -143,7 +165,10 @@ private:
     double shownPlayhead = -1.0;
 
     juce::ComboBox styleBox, keyBox, barsBox;
+    juce::TextButton playBtn  { "Play" };
+    juce::TextButton soundBtn { "Sound" };
     juce::Label infoLabel;
+
     juce::Slider energy, complexity, looseness, swing;
     juce::Label energyL, complexityL, loosenessL, swingL;
 
@@ -151,7 +176,13 @@ private:
     juce::TextButton muteBassBtn   { "Bass" };
     juce::TextButton muteGuitarBtn { "Guitar" };
 
-    juce::TextButton generateBtn { "Generate new idea" };
+    DragHandle dragKeysHandle;
+    DragHandle dragBassHandle;
+    DragHandle dragGuitarHandle;
+
+    juce::TextButton undoSeedBtn { "<" };
+    juce::TextButton redoSeedBtn { ">" };
+    juce::TextButton generateBtn { "Generate Idea" };
     juce::TextButton saveBtn     { "Save .mid..." };
     DragHandle dragHandle;
     std::unique_ptr<juce::FileChooser> fileChooser;
@@ -161,7 +192,7 @@ private:
     using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<CA> styleA, keyA, barsA;
     std::unique_ptr<SA> energyA, complexityA, loosenessA, swingA;
-    std::unique_ptr<BA> muteKeysA, muteBassA, muteGuitarA;
+    std::unique_ptr<BA> muteKeysA, muteBassA, muteGuitarA, soundA;
 
     juce::Rectangle<int> laneArea;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TuraEditor)

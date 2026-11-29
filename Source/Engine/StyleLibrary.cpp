@@ -92,6 +92,13 @@ PartDef parsePart (const juce::var& v)
 }
 } // namespace
 
+juce::File StyleLibrary::getUserStylesDirectory()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+               .getChildFile ("Tura")
+               .getChildFile ("Styles");
+}
+
 bool StyleLibrary::parse (const juce::var& v, Style& s)
 {
     if (! v.isObject()) return false;
@@ -146,8 +153,45 @@ bool StyleLibrary::parse (const juce::var& v, Style& s)
     return ! s.progressions.empty();
 }
 
+void StyleLibrary::loadUserStyles()
+{
+    const auto userDir = getUserStylesDirectory();
+    if (! userDir.exists())
+        (void) userDir.createDirectory();
+
+    if (! userDir.isDirectory())
+        return;
+
+    const auto jsonFiles = userDir.findChildFiles (juce::File::findFiles, false, "*.json");
+    for (const auto& file : jsonFiles)
+    {
+        juce::var parsed;
+        const auto result = juce::JSON::parse (file.loadFileAsString(), parsed);
+        if (result.failed())
+        {
+            DBG ("StyleLibrary user JSON parse error in " << file.getFileName() << ": " << result.getErrorMessage());
+            continue;
+        }
+
+        Style s;
+        if (! parse (parsed, s))
+        {
+            DBG ("StyleLibrary user schema validation failed for " << file.getFileName());
+            continue;
+        }
+
+        s.isUserStyle = true;
+        const int existingIdx = findIndexById (s.id);
+        if (existingIdx >= 0)
+            styles[(size_t) existingIdx] = std::move (s);   // override built-in style with same id
+        else
+            styles.push_back (std::move (s));
+    }
+}
+
 StyleLibrary::StyleLibrary()
 {
+    // 1. Load baked-in factory styles
     for (int i = 0; i < StyleData::namedResourceListSize; ++i)
     {
         int size = 0;
@@ -170,6 +214,10 @@ StyleLibrary::StyleLibrary()
         }
     }
 
+    // 2. Load custom user styles from Documents/Tura/Styles (can add new styles or override by id)
+    loadUserStyles();
+
+    // 3. Fallback safety net
     if (styles.empty())
     {
         Style s;

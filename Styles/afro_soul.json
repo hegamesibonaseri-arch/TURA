@@ -1,0 +1,296 @@
+{
+  "id": "afro_soul",
+  "name": "Afro Soul / Alte",
+  "bpmRange": [
+    92,
+    108
+  ],
+  "bpmDefault": 98,
+  "swing": 0.28,
+  "extensions": {
+    "seventh": 0.75,
+    "add9": 0.5,
+    "sus": 0.2
+  },
+  "progressions": [
+    {
+      "name": "Warm Alte",
+      "degrees": [
+        "ii7",
+        "V7",
+        "Imaj7",
+        "vi7"
+      ],
+      "weight": 2.0,
+      "barsPerChord": 1
+    },
+    {
+      "name": "Midnight Soul",
+      "degrees": [
+        "i7",
+        "iv7",
+        "bVImaj7",
+        "V7sus4"
+      ],
+      "weight": 1.6,
+      "barsPerChord": 1
+    },
+    {
+      "name": "Velvet Loop",
+      "degrees": [
+        "IVmaj7",
+        "iii7",
+        "ii7",
+        "Imaj7"
+      ],
+      "weight": 1.4,
+      "barsPerChord": 1
+    }
+  ],
+  "parts": {
+    "keys": {
+      "enabled": true,
+      "mode": "strum",
+      "register": [
+        52,
+        76
+      ],
+      "humanize": {
+        "timingMs": 12,
+        "velocity": 10,
+        "strumMs": 18,
+        "pushMs": 6
+      },
+      "patterns": [
+        {
+          "name": "Lush Pad",
+          "events": [
+            [
+              0,
+              14,
+              78,
+              1.0,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Afro Soul Bounce",
+          "events": [
+            [
+              0,
+              6,
+              82,
+              1.0,
+              0
+            ],
+            [
+              6,
+              4,
+              72,
+              0.85,
+              0
+            ],
+            [
+              12,
+              4,
+              76,
+              0.9,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Syncopated Rhodes",
+          "events": [
+            [
+              0,
+              4,
+              84,
+              1.0,
+              0
+            ],
+            [
+              3,
+              3,
+              68,
+              0.75,
+              0
+            ],
+            [
+              6,
+              4,
+              80,
+              0.9,
+              0
+            ],
+            [
+              11,
+              3,
+              70,
+              0.8,
+              0
+            ],
+            [
+              14,
+              2,
+              74,
+              0.7,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "bass": {
+      "enabled": true,
+      "mode": "root",
+      "register": [
+        34,
+        50
+      ],
+      "humanize": {
+        "timingMs": 6,
+        "velocity": 8,
+        "strumMs": 0,
+        "pushMs": 4
+      },
+      "patterns": [
+        {
+          "name": "Deep Pocket",
+          "events": [
+            [
+              0,
+              6,
+              98,
+              1.0,
+              0
+            ],
+            [
+              10,
+              4,
+              88,
+              0.9,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Alte Sub",
+          "events": [
+            [
+              0,
+              4,
+              100,
+              1.0,
+              0
+            ],
+            [
+              6,
+              3,
+              86,
+              0.85,
+              0
+            ],
+            [
+              10,
+              4,
+              94,
+              0.95,
+              0
+            ],
+            [
+              14,
+              2,
+              82,
+              0.75,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "guitar": {
+      "enabled": true,
+      "mode": "arp",
+      "register": [
+        55,
+        79
+      ],
+      "humanize": {
+        "timingMs": 10,
+        "velocity": 12,
+        "strumMs": 0,
+        "pushMs": 5
+      },
+      "patterns": [
+        {
+          "name": "Sparse Pluck",
+          "events": [
+            [
+              2,
+              2,
+              72,
+              0.85,
+              0
+            ],
+            [
+              8,
+              2,
+              76,
+              0.9,
+              0
+            ],
+            [
+              14,
+              2,
+              70,
+              0.8,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Highlife Pick",
+          "events": [
+            [
+              0,
+              2,
+              78,
+              0.9,
+              0
+            ],
+            [
+              3,
+              2,
+              72,
+              0.85,
+              0
+            ],
+            [
+              6,
+              2,
+              80,
+              0.9,
+              0
+            ],
+            [
+              10,
+              2,
+              74,
+              0.85,
+              0
+            ],
+            [
+              13,
+              2,
+              76,
+              0.8,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -2,6 +2,89 @@
 #include "PluginEditor.h"
 #include <cmath>
 
+namespace
+{
+struct TuraPreviewSound : public juce::SynthesiserSound
+{
+    bool appliesToNote (int) override    { return true; }
+    bool appliesToChannel (int) override { return true; }
+};
+
+class TuraPreviewVoice : public juce::SynthesiserVoice
+{
+public:
+    bool canPlaySound (juce::SynthesiserSound* s) override
+    {
+        return dynamic_cast<TuraPreviewSound*> (s) != nullptr;
+    }
+
+    void startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound*, int) override
+    {
+        currentAngle = 0.0;
+        const double freq = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
+        angleDelta = freq * juce::MathConstants<double>::twoPi / std::max (1.0, getSampleRate());
+        level = velocity * 0.14;
+        isBass = (midiNoteNumber < 52);
+
+        adsrParams.attack  = isBass ? 0.008f : 0.012f;
+        adsrParams.decay   = isBass ? 0.25f  : 0.35f;
+        adsrParams.sustain = isBass ? 0.65f  : 0.45f;
+        adsrParams.release = isBass ? 0.12f  : 0.22f;
+        adsr.setSampleRate (std::max (1.0, getSampleRate()));
+        adsr.setParameters (adsrParams);
+        adsr.noteOn();
+    }
+
+    void stopNote (float, bool allowTailOff) override
+    {
+        if (allowTailOff)
+        {
+            adsr.noteOff();
+        }
+        else
+        {
+            adsr.reset();
+            clearCurrentNote();
+        }
+    }
+
+    void pitchWheelMoved (int) override {}
+    void controllerMoved (int, int) override {}
+
+    void renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override
+    {
+        if (! isVoiceActive()) return;
+
+        while (--numSamples >= 0)
+        {
+            const float env = adsr.getNextSample();
+            if (! adsr.isActive())
+            {
+                clearCurrentNote();
+                break;
+            }
+
+            // Warm electric-piano / sub tone (fundamental + soft 2nd harmonic)
+            const double fundamental = std::sin (currentAngle);
+            const double harmonic    = std::sin (currentAngle * 2.0) * (isBass ? 0.18 : 0.28);
+            const float sample = (float) ((fundamental + harmonic) * level * env);
+
+            for (int ch = 0; ch < outputBuffer.getNumChannels(); ++ch)
+                outputBuffer.addSample (ch, startSample, sample);
+
+            currentAngle += angleDelta;
+            ++startSample;
+        }
+    }
+
+private:
+    double currentAngle = 0.0, angleDelta = 0.0, level = 0.0;
+    bool isBass = false;
+    juce::ADSR adsr;
+    juce::ADSR::Parameters adsrParams;
+};
+} // namespace
+
 static const char* kGenParamIds[]  = { "style", "key", "bars", "energy", "complexity", "looseness", "swing" };
 static const char* kMuteParamIds[] = { "muteKeys", "muteBass", "muteGuitar" };
 
@@ -9,6 +92,13 @@ TuraProcessor::TuraProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", createLayout())
 {
+    previewSynth.addSound (new TuraPreviewSound());
+    for (int i = 0; i < 16; ++i)
+        previewSynth.addVoice (new TuraPreviewVoice());
+
+    seedHistory.push_back (seed.load (std::memory_order_relaxed));
+    seedHistoryIndex = 0;
+
     for (auto* id : kGenParamIds) apvts.addParameterListener (id, this);
     regenerate (false);
 }
@@ -32,18 +122,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout TuraProcessor::createLayout(
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "looseness", 1 },  "Looseness",  NormalisableRange<float> (0.f, 1.f), 0.5f));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "swing", 1 },      "Swing",      NormalisableRange<float> (0.f, 1.f), 0.0f));
 
-    l.add (std::make_unique<AudioParameterBool> (ParameterID { "muteKeys", 1 },   "Mute Keys",   false));
-    l.add (std::make_unique<AudioParameterBool> (ParameterID { "muteBass", 1 },   "Mute Bass",   false));
-    l.add (std::make_unique<AudioParameterBool> (ParameterID { "muteGuitar", 1 }, "Mute Guitar", false));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "muteKeys", 1 },     "Mute Keys",     false));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "muteBass", 1 },     "Mute Bass",     false));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "muteGuitar", 1 },   "Mute Guitar",   false));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "previewSound", 1 }, "Preview Sound", true));
     return l;
 }
 
 void TuraProcessor::prepareToPlay (double sr, int)
 {
     sampleRate = sr > 0.0 ? sr : 44100.0;
+    previewSynth.setCurrentPlaybackSampleRate (sampleRate);
     wasPlaying = false;
     lastPlayedVersion = -1;
     lastBlockEndPpq = -1.0;
+    internalPpq = 0.0;
     playheadPpq.store (-1.0, std::memory_order_relaxed);
     for (auto& ch : activeNotes) ch.fill (false);
 }
@@ -51,6 +144,7 @@ void TuraProcessor::prepareToPlay (double sr, int)
 void TuraProcessor::releaseResources()
 {
     wasPlaying = false;
+    internalPlaying.store (false, std::memory_order_relaxed);
     playheadPpq.store (-1.0, std::memory_order_relaxed);
     for (auto& ch : activeNotes) ch.fill (false);
 }
@@ -59,6 +153,37 @@ bool TuraProcessor::isPartMuted (int part) const
 {
     if (part < 0 || part > 2) return false;
     return apvts.getRawParameterValue (kMuteParamIds[part])->load() > 0.5f;
+}
+
+bool TuraProcessor::isPreviewSoundOn() const
+{
+    return apvts.getRawParameterValue ("previewSound")->load() > 0.5f;
+}
+
+void TuraProcessor::setInternalPlaying (bool shouldPlay)
+{
+    if (shouldPlay && ! internalPlaying.load (std::memory_order_relaxed))
+        internalPpq = 0.0;
+    internalPlaying.store (shouldPlay, std::memory_order_relaxed);
+}
+
+bool TuraProcessor::canUndoSeed() const { return seedHistoryIndex > 0; }
+bool TuraProcessor::canRedoSeed() const { return seedHistoryIndex >= 0 && seedHistoryIndex + 1 < (int) seedHistory.size(); }
+
+void TuraProcessor::undoSeed()
+{
+    if (! canUndoSeed()) return;
+    --seedHistoryIndex;
+    seed.store (seedHistory[(size_t) seedHistoryIndex], std::memory_order_relaxed);
+    regenerate (false);
+}
+
+void TuraProcessor::redoSeed()
+{
+    if (! canRedoSeed()) return;
+    ++seedHistoryIndex;
+    seed.store (seedHistory[(size_t) seedHistoryIndex], std::memory_order_relaxed);
+    regenerate (false);
 }
 
 void TuraProcessor::parameterChanged (const juce::String&, float)
@@ -82,7 +207,17 @@ void TuraProcessor::publishClip (Clip&& next)
 void TuraProcessor::regenerate (bool newSeed)
 {
     if (newSeed)
-        seed.store ((uint32_t) juce::Random::getSystemRandom().nextInt(), std::memory_order_relaxed);
+    {
+        const uint32_t nextSeed = (uint32_t) juce::Random::getSystemRandom().nextInt();
+        seed.store (nextSeed, std::memory_order_relaxed);
+
+        if (seedHistoryIndex + 1 < (int) seedHistory.size())
+            seedHistory.erase (seedHistory.begin() + seedHistoryIndex + 1, seedHistory.end());
+        seedHistory.push_back (nextSeed);
+        if (seedHistory.size() > 32)
+            seedHistory.erase (seedHistory.begin());
+        seedHistoryIndex = (int) seedHistory.size() - 1;
+    }
 
     auto raw = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
 
@@ -128,19 +263,41 @@ void TuraProcessor::flushActiveNotes (juce::MidiBuffer& midi, int samplePos)
 
 void TuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     midi.clear();
 
-    auto* ph = getPlayHead();
-    if (ph == nullptr) { playheadPpq.store (-1.0, std::memory_order_relaxed); return; }
-    const auto pos = ph->getPosition();
-    if (! pos.hasValue()) { playheadPpq.store (-1.0, std::memory_order_relaxed); return; }
+    const int n = buffer.getNumSamples();
+    if (n <= 0) return;
 
-    if (auto b = pos->getBpm())
-        if (*b > 0.0) hostBpm.store (*b, std::memory_order_relaxed);
+    bool hostPlaying = false;
+    double blockStart = 0.0;
+    double bpm = 120.0;
 
-    const bool playing = pos->getIsPlaying();
-    if (! playing)
+    if (auto* ph = getPlayHead())
+    {
+        if (const auto pos = ph->getPosition(); pos.hasValue())
+        {
+            if (auto b = pos->getBpm())
+                if (*b > 0.0) hostBpm.store (*b, std::memory_order_relaxed);
+
+            if (pos->getIsPlaying() && pos->getPpqPosition().hasValue())
+            {
+                hostPlaying = true;
+                blockStart = *pos->getPpqPosition();
+            }
+        }
+    }
+
+    const int ver = clipVersion.load (std::memory_order_acquire);
+    const Clip& activeClip = clipSlots[(size_t) activeSlot.load (std::memory_order_acquire)];
+
+    bpm = hostBpm.load (std::memory_order_relaxed) > 0.0
+              ? hostBpm.load (std::memory_order_relaxed)
+              : (activeClip.bpm > 0.0 ? activeClip.bpm : 120.0);
+
+    const bool playing = hostPlaying || internalPlaying.load (std::memory_order_relaxed);
+    if (! playing || activeClip.lengthPpq <= 0.0)
     {
         if (wasPlaying)
         {
@@ -151,31 +308,27 @@ void TuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         wasPlaying = false;
         lastBlockEndPpq = -1.0;
         playheadPpq.store (-1.0, std::memory_order_relaxed);
+
+        if (isPreviewSoundOn())
+            previewSynth.renderNextBlock (buffer, midi, 0, n);
         return;
     }
 
-    const auto ppq = pos->getPpqPosition();
-    if (! ppq.hasValue()) return;
-
-    const int ver = clipVersion.load (std::memory_order_acquire);
-    const Clip& activeClip = clipSlots[(size_t) activeSlot.load (std::memory_order_acquire)];
-    if (activeClip.lengthPpq <= 0.0) return;
-
-    const double bpm = hostBpm.load (std::memory_order_relaxed) > 0.0 ? hostBpm.load (std::memory_order_relaxed) : 120.0;
-    const int n = buffer.getNumSamples();
-    if (n <= 0) return;
-
-    const double blockStart = *ppq;
     const double blockLen = (double) n / sampleRate * bpm / 60.0;
     if (blockLen <= 0.0) return;
-    const double blockEnd = blockStart + blockLen;
 
+    if (! hostPlaying)
+    {
+        blockStart = internalPpq;
+        internalPpq += blockLen;
+    }
+
+    const double blockEnd = blockStart + blockLen;
     const double L = activeClip.lengthPpq;
     double wrappedPpq = std::fmod (blockStart, L);
     if (wrappedPpq < 0.0) wrappedPpq += L;
     playheadPpq.store (wrappedPpq, std::memory_order_relaxed);
 
-    // Flush active notes if playback just started, timeline jumped, or the clip changed mid-playback.
     const bool jumped = (lastBlockEndPpq >= 0.0 && std::abs (blockStart - lastBlockEndPpq) > 1e-3);
     if (! wasPlaying || jumped || ver != lastPlayedVersion)
         flushActiveNotes (midi, 0);
@@ -226,9 +379,12 @@ void TuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
             }
         }
     }
+
+    if (isPreviewSoundOn())
+        previewSynth.renderNextBlock (buffer, midi, 0, n);
 }
 
-juce::File TuraProcessor::writeMidiFile (const juce::File& targetFile) const
+juce::File TuraProcessor::writeMidiFile (const juce::File& targetFile, int partFilter) const
 {
     const auto c = getClipCopy();
     if (c.notes.empty()) return {};
@@ -244,7 +400,8 @@ juce::File TuraProcessor::writeMidiFile (const juce::File& targetFile) const
     static const char* partNames[] = { "Keys", "Bass", "Guitar" };
     for (int part = 0; part < 3; ++part)
     {
-        if (isPartMuted (part)) continue;
+        if (partFilter >= 0 && part != partFilter) continue;
+        if (partFilter < 0 && isPartMuted (part)) continue;
 
         juce::MidiMessageSequence seq;
         bool any = false;
@@ -273,15 +430,17 @@ juce::File TuraProcessor::writeMidiFile (const juce::File& targetFile) const
     return targetFile;
 }
 
-juce::File TuraProcessor::exportMidiToTemp() const
+juce::File TuraProcessor::exportMidiToTemp (int partFilter) const
 {
     const auto c = getClipCopy();
     if (c.notes.empty()) return {};
 
+    static const char* suffix[] = { "_Keys", "_Bass", "_Guitar" };
+    const juce::String partTag = (partFilter >= 0 && partFilter <= 2) ? suffix[partFilter] : "";
     const auto cleanStyle = c.styleName.removeCharacters (" /\\:*?\"<>|");
-    const auto fileName = "Tura_" + cleanStyle + "_" + juce::String::toHexString ((int) c.seed) + ".mid";
+    const auto fileName = "Tura_" + cleanStyle + partTag + "_" + juce::String::toHexString ((int) c.seed) + ".mid";
     const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (fileName);
-    return writeMidiFile (file);
+    return writeMidiFile (file, partFilter);
 }
 
 void TuraProcessor::getStateInformation (juce::MemoryBlock& dest)
@@ -300,7 +459,12 @@ void TuraProcessor::setStateInformation (const void* data, int size)
         if (xml->hasTagName (apvts.state.getType()))
         {
             auto state = juce::ValueTree::fromXml (*xml);
-            seed.store ((uint32_t) (int) state.getProperty ("seed", 12345), std::memory_order_relaxed);
+            const uint32_t restoredSeed = (uint32_t) (int) state.getProperty ("seed", 12345);
+            seed.store (restoredSeed, std::memory_order_relaxed);
+            seedHistory.clear();
+            seedHistory.push_back (restoredSeed);
+            seedHistoryIndex = 0;
+
             const auto savedStyleId = state.getProperty ("styleId", "").toString();
             apvts.replaceState (state);
 

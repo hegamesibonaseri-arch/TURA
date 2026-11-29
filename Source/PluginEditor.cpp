@@ -29,10 +29,17 @@ void setupMuteButton (juce::Component& parent, juce::TextButton& b, const juce::
 } // namespace
 
 TuraEditor::TuraEditor (TuraProcessor& p)
-    : AudioProcessorEditor (&p), proc (p), dragHandle (p)
+    : AudioProcessorEditor (&p),
+      proc (p),
+      dragKeysHandle   (p, "Drag Keys",   PartKeys,   true),
+      dragBassHandle   (p, "Drag Bass",   PartBass,   true),
+      dragGuitarHandle (p, "Drag Guitar", PartGuitar, true),
+      dragHandle       (p, "Drag All MIDI to DAW", -1, false)
 {
     setLookAndFeel (&lookAndFeel);
-    setSize (820, 440);
+    setResizable (true, true);
+    setResizeLimits (760, 440, 1280, 760);
+    setSize (860, 480);
 
     fillBox (styleBox, proc.apvts, "style");
     fillBox (keyBox,   proc.apvts, "key");
@@ -41,6 +48,17 @@ TuraEditor::TuraEditor (TuraProcessor& p)
     addAndMakeVisible (keyBox);
     addAndMakeVisible (barsBox);
 
+    playBtn.onClick = [this]
+    {
+        const bool next = ! proc.isInternalPlaying();
+        proc.setInternalPlaying (next);
+        playBtn.setButtonText (next ? "Stop" : "Play");
+    };
+    soundBtn.setClickingTogglesState (true);
+    soundBtn.setTooltip ("Toggle built-in preview synth");
+    addAndMakeVisible (playBtn);
+    addAndMakeVisible (soundBtn);
+
     infoLabel.setJustificationType (juce::Justification::centredRight);
     infoLabel.setColour (juce::Label::textColourId, juce::Colour (0xffc9b47a));
     addAndMakeVisible (infoLabel);
@@ -48,6 +66,7 @@ TuraEditor::TuraEditor (TuraProcessor& p)
     styleA = std::make_unique<CA> (proc.apvts, "style", styleBox);
     keyA   = std::make_unique<CA> (proc.apvts, "key", keyBox);
     barsA  = std::make_unique<CA> (proc.apvts, "bars", barsBox);
+    soundA = std::make_unique<BA> (proc.apvts, "previewSound", soundBtn);
 
     setupKnob (*this, energy, energyL, "Energy");
     setupKnob (*this, complexity, complexityL, "Complexity");
@@ -68,18 +87,36 @@ TuraEditor::TuraEditor (TuraProcessor& p)
     muteBassA   = std::make_unique<BA> (proc.apvts, "muteBass",   muteBassBtn);
     muteGuitarA = std::make_unique<BA> (proc.apvts, "muteGuitar", muteGuitarBtn);
 
-    generateBtn.onClick = [this] { proc.regenerate (true); };
+    addAndMakeVisible (dragKeysHandle);
+    addAndMakeVisible (dragBassHandle);
+    addAndMakeVisible (dragGuitarHandle);
+
+    undoSeedBtn.setTooltip ("Previous idea");
+    redoSeedBtn.setTooltip ("Next idea");
+    undoSeedBtn.onClick = [this] { proc.undoSeed(); updateHistoryButtons(); };
+    redoSeedBtn.onClick = [this] { proc.redoSeed(); updateHistoryButtons(); };
+    generateBtn.onClick = [this] { proc.regenerate (true); updateHistoryButtons(); };
     saveBtn.onClick     = [this] { saveMidiWithDialog(); };
+
+    addAndMakeVisible (undoSeedBtn);
+    addAndMakeVisible (redoSeedBtn);
     addAndMakeVisible (generateBtn);
     addAndMakeVisible (saveBtn);
     addAndMakeVisible (dragHandle);
 
+    updateHistoryButtons();
     startTimerHz (30);
 }
 
 TuraEditor::~TuraEditor()
 {
     setLookAndFeel (nullptr);
+}
+
+void TuraEditor::updateHistoryButtons()
+{
+    undoSeedBtn.setEnabled (proc.canUndoSeed());
+    redoSeedBtn.setEnabled (proc.canRedoSeed());
 }
 
 void TuraEditor::saveMidiWithDialog()
@@ -114,6 +151,7 @@ void TuraEditor::timerCallback()
         const auto clip = proc.getClipCopy();
         infoLabel.setText (juce::String (clip.bpm, 1) + " BPM  |  " + juce::String ((int) clip.notes.size()) + " notes",
                            juce::dontSendNotification);
+        updateHistoryButtons();
         needsRepaint = true;
     }
 
@@ -124,6 +162,8 @@ void TuraEditor::timerCallback()
         needsRepaint = true;
     }
 
+    playBtn.setButtonText (proc.isInternalPlaying() ? "Stop" : "Play");
+
     if (needsRepaint)
         repaint();
 }
@@ -131,34 +171,50 @@ void TuraEditor::timerCallback()
 void TuraEditor::resized()
 {
     auto r = getLocalBounds().reduced (16);
+
+    // Top bar: Style, Key, Bars, Play, Sound, Info
     auto top = r.removeFromTop (30);
-    styleBox.setBounds (top.removeFromLeft (240));
-    top.removeFromLeft (8);  keyBox.setBounds (top.removeFromLeft (72));
-    top.removeFromLeft (8);  barsBox.setBounds (top.removeFromLeft (72));
-    top.removeFromLeft (12); infoLabel.setBounds (top);
+    styleBox.setBounds (top.removeFromLeft (230));
+    top.removeFromLeft (8);  keyBox.setBounds (top.removeFromLeft (68));
+    top.removeFromLeft (8);  barsBox.setBounds (top.removeFromLeft (68));
+    top.removeFromLeft (10); playBtn.setBounds (top.removeFromLeft (64));
+    top.removeFromLeft (6);  soundBtn.setBounds (top.removeFromLeft (68));
+    top.removeFromLeft (10); infoLabel.setBounds (top);
 
     r.removeFromTop (10);
-    laneArea = r.removeFromTop (154);
+    laneArea = r.removeFromTop (164);
 
+    // Part strip: Mute + individual Drag chips
+    r.removeFromTop (8);
+    auto partBar = r.removeFromTop (28);
+    const int partColW = (partBar.getWidth() - 16) / 3;
+    auto placePartPair = [&] (juce::Rectangle<int> cell, juce::TextButton& muteB, DragHandle& dragH)
+    {
+        muteB.setBounds (cell.removeFromLeft (cell.getWidth() / 2 - 3));
+        cell.removeFromLeft (6);
+        dragH.setBounds (cell);
+    };
+    placePartPair (partBar.removeFromLeft (partColW), muteKeysBtn, dragKeysHandle);
+    partBar.removeFromLeft (8);
+    placePartPair (partBar.removeFromLeft (partColW), muteBassBtn, dragBassHandle);
+    partBar.removeFromLeft (8);
+    placePartPair (partBar, muteGuitarBtn, dragGuitarHandle);
+
+    // Bottom action bar: < > Generate, Drag All MIDI, Save .mid
     r.removeFromTop (10);
-    auto bottom = r.removeFromBottom (44);
-    generateBtn.setBounds (bottom.removeFromLeft (175));
-    bottom.removeFromLeft (10);
-    dragHandle.setBounds (bottom.removeFromLeft (230));
-    bottom.removeFromLeft (10);
-    saveBtn.setBounds (bottom.removeFromLeft (105));
+    auto bottom = r.removeFromBottom (42);
+    undoSeedBtn.setBounds (bottom.removeFromLeft (34));
+    bottom.removeFromLeft (4);
+    redoSeedBtn.setBounds (bottom.removeFromLeft (34));
+    bottom.removeFromLeft (8);
+    generateBtn.setBounds (bottom.removeFromLeft (155));
+    bottom.removeFromLeft (12);
+    saveBtn.setBounds (bottom.removeFromRight (115));
+    bottom.removeFromRight (12);
+    dragHandle.setBounds (bottom);
 
-    // Part mute toggles on the right side of the bottom bar
-    auto muteRow = bottom;
-    muteRow.removeFromLeft (14);
-    const int mbW = (muteRow.getWidth() - 12) / 3;
-    muteKeysBtn.setBounds (muteRow.removeFromLeft (mbW));
-    muteRow.removeFromLeft (6);
-    muteBassBtn.setBounds (muteRow.removeFromLeft (mbW));
-    muteRow.removeFromLeft (6);
-    muteGuitarBtn.setBounds (muteRow);
-
-    r.removeFromBottom (8);
+    // Knobs in the middle
+    r.removeFromBottom (6);
     auto knobs = r;
     const int w = knobs.getWidth() / 4;
     for (const auto& pair : { std::make_pair (&energy, &energyL), std::make_pair (&complexity, &complexityL),
@@ -172,10 +228,8 @@ void TuraEditor::resized()
 
 void TuraEditor::paint (juce::Graphics& g)
 {
-    // Deep obsidian background
     g.fillAll (juce::Colour (0xff0b0b0e));
 
-    // Subtle gold frame around the piano-roll / chord lane
     g.setColour (juce::Colour (0xff14141a));
     g.fillRoundedRectangle (laneArea.toFloat(), 8.0f);
     g.setColour (juce::Colour (0xff3a3118));

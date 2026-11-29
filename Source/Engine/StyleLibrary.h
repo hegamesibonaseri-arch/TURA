@@ -27,6 +27,7 @@ struct ProgressionDef
 struct Style
 {
     juce::String id, name;
+    bool isUserStyle = false;
     int bpmMin = 90, bpmMax = 130, bpmDefault = 110;
     float swing = 0.0f;
     float pSeventh = 0.3f, pNinth = 0.1f, pSus = 0.05f;
@@ -43,7 +44,11 @@ public:
     int findIndexById (const juce::String& id) const;
     juce::StringArray names() const;
 
+    // External user styles directory: Documents/Tura/Styles
+    static juce::File getUserStylesDirectory();
+
 private:
     std::vector<Style> styles;
+    void loadUserStyles();
     static bool parse (const juce::var& v, Style& out);
 };

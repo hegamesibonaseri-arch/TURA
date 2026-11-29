@@ -1,0 +1,317 @@
+{
+  "id": "island_reggae",
+  "name": "Island Reggae / Pacific Fusion",
+  "bpmRange": [
+    74,
+    96
+  ],
+  "bpmDefault": 84,
+  "swing": 0.18,
+  "extensions": {
+    "seventh": 0.35,
+    "add9": 0.25,
+    "sus": 0.15
+  },
+  "progressions": [
+    {
+      "name": "Pacific Roots",
+      "degrees": [
+        "I",
+        "V",
+        "vi",
+        "IV"
+      ],
+      "weight": 2.0,
+      "barsPerChord": 1
+    },
+    {
+      "name": "Island Sunset",
+      "degrees": [
+        "I",
+        "IV",
+        "V",
+        "IV"
+      ],
+      "weight": 1.7,
+      "barsPerChord": 1
+    },
+    {
+      "name": "Roots Minor",
+      "degrees": [
+        "i",
+        "bVII",
+        "bVI",
+        "V"
+      ],
+      "weight": 1.3,
+      "barsPerChord": 1
+    }
+  ],
+  "parts": {
+    "keys": {
+      "enabled": true,
+      "mode": "chord",
+      "register": [
+        55,
+        76
+      ],
+      "humanize": {
+        "timingMs": 8,
+        "velocity": 10,
+        "strumMs": 8,
+        "pushMs": 5
+      },
+      "patterns": [
+        {
+          "name": "Classic Skank",
+          "events": [
+            [
+              4,
+              2,
+              88,
+              1.0,
+              0
+            ],
+            [
+              12,
+              2,
+              90,
+              1.0,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Double Skank",
+          "events": [
+            [
+              4,
+              2,
+              88,
+              1.0,
+              0
+            ],
+            [
+              6,
+              1,
+              70,
+              0.85,
+              0
+            ],
+            [
+              12,
+              2,
+              90,
+              1.0,
+              0
+            ],
+            [
+              14,
+              1,
+              72,
+              0.85,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Bubble Organ",
+          "events": [
+            [
+              2,
+              2,
+              68,
+              0.8,
+              0
+            ],
+            [
+              4,
+              2,
+              90,
+              1.0,
+              0
+            ],
+            [
+              10,
+              2,
+              70,
+              0.85,
+              0
+            ],
+            [
+              12,
+              2,
+              92,
+              1.0,
+              0
+            ],
+            [
+              14,
+              2,
+              74,
+              0.8,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "bass": {
+      "enabled": true,
+      "mode": "root",
+      "register": [
+        33,
+        50
+      ],
+      "humanize": {
+        "timingMs": 7,
+        "velocity": 9,
+        "strumMs": 0,
+        "pushMs": 6
+      },
+      "patterns": [
+        {
+          "name": "One Drop Bass",
+          "events": [
+            [
+              0,
+              4,
+              102,
+              1.0,
+              0
+            ],
+            [
+              8,
+              4,
+              94,
+              0.95,
+              0
+            ],
+            [
+              14,
+              2,
+              86,
+              0.8,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Steppers Roots",
+          "events": [
+            [
+              0,
+              3,
+              104,
+              1.0,
+              0
+            ],
+            [
+              6,
+              2,
+              88,
+              0.85,
+              0
+            ],
+            [
+              8,
+              3,
+              98,
+              0.95,
+              0
+            ],
+            [
+              11,
+              2,
+              84,
+              0.8,
+              0
+            ],
+            [
+              14,
+              2,
+              90,
+              0.85,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    "guitar": {
+      "enabled": true,
+      "mode": "strum",
+      "register": [
+        57,
+        79
+      ],
+      "humanize": {
+        "timingMs": 9,
+        "velocity": 11,
+        "strumMs": 14,
+        "pushMs": 4
+      },
+      "patterns": [
+        {
+          "name": "Ukulele Chop",
+          "events": [
+            [
+              4,
+              2,
+              82,
+              1.0,
+              0
+            ],
+            [
+              12,
+              2,
+              84,
+              1.0,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "Island Strum",
+          "events": [
+            [
+              0,
+              2,
+              72,
+              0.8,
+              0
+            ],
+            [
+              4,
+              2,
+              86,
+              1.0,
+              0
+            ],
+            [
+              6,
+              2,
+              74,
+              0.85,
+              0
+            ],
+            [
+              12,
+              2,
+              88,
+              1.0,
+              0
+            ],
+            [
+              14,
+              2,
+              76,
+              0.85,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}
