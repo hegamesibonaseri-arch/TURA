@@ -222,7 +222,11 @@ bool parsePart (const juce::var& v, const juce::String& path, PartDef& p, juce::
 
     checkKeys (v, partKeys(), errors, path);
 
-    p.enabled = (bool) v.getProperty ("enabled", true);
+    const auto enabled = v.getProperty ("enabled", juce::var());
+    if (! enabled.isVoid() && ! enabled.isBool())
+        errors.add (path + ".enabled: must be true or false");
+    else
+        p.enabled = enabled.isVoid() ? true : (bool) enabled;
 
     const auto mode = v.getProperty ("mode", juce::var()).toString();
     if (mode.isEmpty())
@@ -337,7 +341,11 @@ bool StyleLibrary::parse (const juce::var& v, Style& s, juce::StringArray* error
     if (! bpmDefault.isVoid())
     {
         readNumber (bpmDefault, "bpmDefault", 40.0, 220.0, errs, true);
-        if (isInteger (bpmDefault))
+        if (! isInteger (bpmDefault))
+        {
+            errs.add ("bpmDefault: must be a whole number of beats per minute");
+        }
+        else
         {
             const int bd = (int) bpmDefault;
             if (bd < s.bpmMin || bd > s.bpmMax)

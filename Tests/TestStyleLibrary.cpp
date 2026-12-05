@@ -182,6 +182,17 @@ TURA_TEST (styleLibrary_rejectsBadBpmRange)
     CHECK_EQ (s.bpmDefault, 110);
 }
 
+TURA_TEST (styleLibrary_rejectsNonBooleanEnabled)
+{
+    // "false" as a string is truthy in juce::var, so it must not slip through.
+    CHECK (failsWith (withReplacement ("\"mode\": \"chord\",", "\"enabled\": \"false\", \"mode\": \"chord\","), "enabled"));
+}
+
+TURA_TEST (styleLibrary_rejectsFractionalBpmDefault)
+{
+    CHECK (failsWith (withReplacement ("\"bpmDefault\": 110", "\"bpmDefault\": 110.5"), "bpmDefault"));
+}
+
 TURA_TEST (styleLibrary_rejectsUnknownFields)
 {
     CHECK (failsWith (withReplacement ("\"swing\": 0.1,", "\"swng\": 0.1,"), "unknown field"));
