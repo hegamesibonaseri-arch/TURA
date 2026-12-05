@@ -39,7 +39,9 @@ jobs:
         run: cmake --build build --config Release --parallel
 
       - name: Run unit tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        # --no-tests=error so a missing/skipped registration fails the build
+        # instead of passing silently.
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
       - name: Download & Run pluginval
         shell: pwsh
