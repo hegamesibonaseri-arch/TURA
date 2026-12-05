@@ -2,9 +2,11 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <memory>
 #include <vector>
 #include "Engine/StyleLibrary.h"
 #include "Engine/Generator.h"
+#include "Engine/ClipSnapshot.h"
 
 class TuraProcessor : public juce::AudioProcessor,
                       private juce::AudioProcessorValueTreeState::Listener,
@@ -53,6 +55,7 @@ public:
     double getPlayheadPpq() const { return playheadPpq.load (std::memory_order_relaxed); }
     bool isPartMuted (int part) const;
     bool isPreviewSoundOn() const;
+    juce::StringArray getStyleLoadErrors() const { return styles.getLoadErrorMessages(); }
 
     StyleLibrary styles;                       // must be declared before apvts
     juce::AudioProcessorValueTreeState apvts;
@@ -65,10 +68,11 @@ private:
     void flushPartNotes (int part, juce::MidiBuffer& midi, int samplePos);
     void flushActiveNotes (juce::MidiBuffer& midi, int samplePos);
 
-    // Triple-slot non-blocking clip handoff between message thread and audio thread
-    std::array<Clip, 3> clipSlots;
-    std::atomic<int> activeSlot { 0 };
-    int writeSlot = 1;
+    // Atomic clip handoff between message thread and audio thread.
+    // The audio thread pins the current clip for the whole block, so a newly
+    // generated clip can never overwrite the one being read (see ClipSnapshot.h).
+    using ClipPtr = ClipSnapshot::Ptr;
+    ClipSnapshot clipSnapshot;
 
     // Seed history (message thread)
     std::vector<uint32_t> seedHistory;
@@ -87,6 +91,8 @@ private:
 
     // Audio-thread-only playback tracking (no locks)
     bool wasPlaying = false;
+    ClipPtr lastLoadedClip;           // pinned for as long as it is the current clip
+    int lastLoadedVersion = -1;
     int lastPlayedVersion = -1;
     double lastBlockEndPpq = -1.0;
     std::array<std::array<bool, 128>, 3> activeNotes {};

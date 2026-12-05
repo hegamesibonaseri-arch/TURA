@@ -1,0 +1,23 @@
+# Build trees (CMake / Visual Studio / Xcode)
+build/
+build-*/
+out/
+cmake-build-*/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+_deps/
+
+# CI helpers
+pluginval.zip
+pluginval_bin/
+
+# Editor / OS noise
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.user

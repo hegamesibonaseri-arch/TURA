@@ -134,6 +134,8 @@ void TuraProcessor::prepareToPlay (double sr, int)
     sampleRate = sr > 0.0 ? sr : 44100.0;
     previewSynth.setCurrentPlaybackSampleRate (sampleRate);
     wasPlaying = false;
+    lastLoadedClip.reset();
+    lastLoadedVersion = -1;
     lastPlayedVersion = -1;
     lastBlockEndPpq = -1.0;
     internalPpq = 0.0;
@@ -198,9 +200,8 @@ void TuraProcessor::handleAsyncUpdate()
 
 void TuraProcessor::publishClip (Clip&& next)
 {
-    clipSlots[(size_t) writeSlot] = std::move (next);
-    activeSlot.store (writeSlot, std::memory_order_release);
-    writeSlot = (writeSlot + 1) % 3;
+    // `next` is never mutated again after this point, so readers are safe.
+    clipSnapshot.publish (std::move (next));
     clipVersion.fetch_add (1, std::memory_order_release);
 }
 
@@ -239,8 +240,8 @@ void TuraProcessor::regenerate (bool newSeed)
 
 Clip TuraProcessor::getClipCopy() const
 {
-    const int idx = activeSlot.load (std::memory_order_acquire);
-    return clipSlots[(size_t) idx];
+    const auto c = clipSnapshot.get();
+    return c != nullptr ? *c : Clip {};
 }
 
 void TuraProcessor::flushPartNotes (int part, juce::MidiBuffer& midi, int samplePos)
@@ -289,15 +290,20 @@ void TuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         }
     }
 
+    // Pin the current clip for the whole block. The handoff only costs an atomic
+    // load when a new clip has actually been published; the reference we keep
+    // guarantees the clip cannot be destroyed while the block is being rendered.
     const int ver = clipVersion.load (std::memory_order_acquire);
-    const Clip& activeClip = clipSlots[(size_t) activeSlot.load (std::memory_order_acquire)];
+    if (ver != lastLoadedVersion || lastLoadedClip == nullptr)
+    {
+        lastLoadedClip = clipSnapshot.get();
+        lastLoadedVersion = ver;
+    }
 
-    bpm = hostBpm.load (std::memory_order_relaxed) > 0.0
-              ? hostBpm.load (std::memory_order_relaxed)
-              : (activeClip.bpm > 0.0 ? activeClip.bpm : 120.0);
-
+    const ClipPtr& clip = lastLoadedClip;
     const bool playing = hostPlaying || internalPlaying.load (std::memory_order_relaxed);
-    if (! playing || activeClip.lengthPpq <= 0.0)
+
+    if (clip == nullptr || clip->lengthPpq <= 0.0 || ! playing)
     {
         if (wasPlaying)
         {
@@ -314,6 +320,11 @@ void TuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         return;
     }
 
+    const Clip& activeClip = *clip;
+    bpm = hostBpm.load (std::memory_order_relaxed) > 0.0
+              ? hostBpm.load (std::memory_order_relaxed)
+              : (activeClip.bpm > 0.0 ? activeClip.bpm : 120.0);
+
     const double blockLen = (double) n / sampleRate * bpm / 60.0;
     if (blockLen <= 0.0) return;
 
@@ -329,8 +340,11 @@ void TuraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (wrappedPpq < 0.0) wrappedPpq += L;
     playheadPpq.store (wrappedPpq, std::memory_order_relaxed);
 
+    // A new clip means the notes we are tracking came from the old one, so they
+    // must be released before the new clip starts playing.
+    const bool clipChanged = (ver != lastPlayedVersion);
     const bool jumped = (lastBlockEndPpq >= 0.0 && std::abs (blockStart - lastBlockEndPpq) > 1e-3);
-    if (! wasPlaying || jumped || ver != lastPlayedVersion)
+    if (! wasPlaying || jumped || clipChanged)
         flushActiveNotes (midi, 0);
 
     bool muted[3] = { isPartMuted (0), isPartMuted (1), isPartMuted (2) };
