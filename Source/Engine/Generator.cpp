@@ -8,52 +8,15 @@ namespace
 const char* kNoteNames[12] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
 const int   kMajor[7]      = { 0, 2, 4, 5, 7, 9, 11 };
 
-struct Chord { int rootPc = 0; std::vector<int> iv; juce::String name; bool plain = true; };
 struct Slot  { Chord chord; double start = 0, len = 4; };
 
-// Roman numeral relative to the MAJOR scale of the key.
-// Case = quality (I major, i minor). Prefix b/# = accidental.
-// Suffix: m7, maj7, maj9, 7sus4, 7, 9, add9, sus4, sus2, dim, aug.
-bool parseNumeral (const juce::String& s, Chord& c, int key)
+bool isKnownSuffix (const juce::String& suffix)
 {
-    int i = 0, acc = 0;
-    while (i < s.length() && (s[i] == 'b' || s[i] == '#'))
-    {
-        acc += (s[i] == 'b') ? -1 : 1;
-        ++i;
-    }
-
-    int j = i;
-    while (j < s.length() && juce::String ("IViv").containsChar (s[j])) ++j;
-
-    const auto num = s.substring (i, j);
-    const auto suffix = s.substring (j);
-    if (num.isEmpty()) return false;
-
-    static const char* up[7] = { "I","II","III","IV","V","VI","VII" };
-    int deg = -1;
-    for (int d = 0; d < 7; ++d)
-        if (num.toUpperCase() == up[d]) deg = d;
-    if (deg < 0) return false;
-
-    const bool minor = juce::CharacterFunctions::isLowerCase (num[0]);
-    c.rootPc = (((key + kMajor[deg] + acc) % 12) + 12) % 12;
-    c.iv = minor ? std::vector<int> { 0, 3, 7 } : std::vector<int> { 0, 4, 7 };
-    c.name = juce::String (kNoteNames[c.rootPc]) + (minor ? "m" : "");
-    c.plain = true;
-
-    if      (suffix == "m7")    { c.iv = { 0, 3, 7, 10 };     c.name = juce::String (kNoteNames[c.rootPc]) + "m7";    c.plain = false; }
-    else if (suffix == "7")     { c.iv.push_back (10);        c.name += "7";     c.plain = false; }
-    else if (suffix == "maj7")  { c.iv.push_back (11);        c.name += "maj7";  c.plain = false; }
-    else if (suffix == "maj9")  { c.iv.push_back (11); c.iv.push_back (14); c.name += "maj9"; c.plain = false; }
-    else if (suffix == "9")     { c.iv.push_back (10); c.iv.push_back (14); c.name += "9";    c.plain = false; }
-    else if (suffix == "add9")  { c.iv.push_back (14);        c.name += "add9";  c.plain = false; }
-    else if (suffix == "7sus4") { c.iv = { 0, 5, 7, 10 };     c.name += "7sus4"; c.plain = false; }
-    else if (suffix == "sus4")  { c.iv[1] = 5;                c.name += "sus4";  c.plain = false; }
-    else if (suffix == "sus2")  { c.iv[1] = 2;                c.name += "sus2";  c.plain = false; }
-    else if (suffix == "dim")   { c.iv = { 0, 3, 6 };         c.name = juce::String (kNoteNames[c.rootPc]) + "dim";   c.plain = false; }
-    else if (suffix == "aug")   { c.iv = { 0, 4, 8 };         c.name = juce::String (kNoteNames[c.rootPc]) + "aug";   c.plain = false; }
-    return true;
+    static const char* const known[] = { "", "m7", "7", "maj7", "maj9", "9", "add9",
+                                         "7sus4", "sus4", "sus2", "dim", "aug" };
+    for (auto* k : known)
+        if (suffix == k) return true;
+    return false;
 }
 
 int fitPitchToRegister (int pitch, int lo, int hi)
@@ -106,6 +69,53 @@ int rootInRegister (const Chord& c, int lo, int hi)
     return fitPitchToRegister (root, lo, hi);
 }
 } // namespace
+
+// Roman numeral relative to the MAJOR scale of the key.
+// Case = quality (I major, i minor). Prefix b/# = accidental.
+// Suffix is restricted to the list documented in Generator.h; anything else is
+// rejected here so a typo in a style file surfaces as a load error instead of
+// silently turning into a plain triad.
+bool parseNumeral (const juce::String& s, Chord& c, int key)
+{
+    int i = 0, acc = 0;
+    while (i < s.length() && (s[i] == 'b' || s[i] == '#'))
+    {
+        acc += (s[i] == 'b') ? -1 : 1;
+        ++i;
+    }
+
+    int j = i;
+    while (j < s.length() && juce::String ("IViv").containsChar (s[j])) ++j;
+
+    const auto num = s.substring (i, j);
+    const auto suffix = s.substring (j);
+    if (num.isEmpty() || ! isKnownSuffix (suffix)) return false;
+
+    static const char* up[7] = { "I","II","III","IV","V","VI","VII" };
+    int deg = -1;
+    for (int d = 0; d < 7; ++d)
+        if (num.toUpperCase() == up[d]) deg = d;
+    if (deg < 0) return false;
+
+    const bool minor = juce::CharacterFunctions::isLowerCase (num[0]);
+    c.rootPc = (((key + kMajor[deg] + acc) % 12) + 12) % 12;
+    c.iv = minor ? std::vector<int> { 0, 3, 7 } : std::vector<int> { 0, 4, 7 };
+    c.name = juce::String (kNoteNames[c.rootPc]) + (minor ? "m" : "");
+    c.plain = true;
+
+    if      (suffix == "m7")    { c.iv = { 0, 3, 7, 10 };     c.name = juce::String (kNoteNames[c.rootPc]) + "m7";    c.plain = false; }
+    else if (suffix == "7")     { c.iv.push_back (10);        c.name += "7";     c.plain = false; }
+    else if (suffix == "maj7")  { c.iv.push_back (11);        c.name += "maj7";  c.plain = false; }
+    else if (suffix == "maj9")  { c.iv.push_back (11); c.iv.push_back (14); c.name += "maj9"; c.plain = false; }
+    else if (suffix == "9")     { c.iv.push_back (10); c.iv.push_back (14); c.name += "9";    c.plain = false; }
+    else if (suffix == "add9")  { c.iv.push_back (14);        c.name += "add9";  c.plain = false; }
+    else if (suffix == "7sus4") { c.iv = { 0, 5, 7, 10 };     c.name += "7sus4"; c.plain = false; }
+    else if (suffix == "sus4")  { c.iv[1] = 5;                c.name += "sus4";  c.plain = false; }
+    else if (suffix == "sus2")  { c.iv[1] = 2;                c.name += "sus2";  c.plain = false; }
+    else if (suffix == "dim")   { c.iv = { 0, 3, 6 };         c.name = juce::String (kNoteNames[c.rootPc]) + "dim";   c.plain = false; }
+    else if (suffix == "aug")   { c.iv = { 0, 4, 8 };         c.name = juce::String (kNoteNames[c.rootPc]) + "aug";   c.plain = false; }
+    return true;
+}
 
 Clip generate (const Style& st, const GenParams& gp)
 {

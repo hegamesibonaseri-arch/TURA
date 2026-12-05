@@ -63,6 +63,12 @@ TuraEditor::TuraEditor (TuraProcessor& p)
     infoLabel.setColour (juce::Label::textColourId, juce::Colour (0xffc9b47a));
     addAndMakeVisible (infoLabel);
 
+    // Rejected style files must not fail silently: show a warning strip that
+    // opens the details (the same list is also written next to the style folder).
+    styleWarnBtn.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffe0a860));
+    styleWarnBtn.onClick = [this] { showStyleErrors(); };
+    addChildComponent (styleWarnBtn);
+
     styleA = std::make_unique<CA> (proc.apvts, "style", styleBox);
     keyA   = std::make_unique<CA> (proc.apvts, "key", keyBox);
     barsA  = std::make_unique<CA> (proc.apvts, "bars", barsBox);
@@ -105,6 +111,8 @@ TuraEditor::TuraEditor (TuraProcessor& p)
     addAndMakeVisible (dragHandle);
 
     updateHistoryButtons();
+    refreshStyleWarnings();
+    resized();
     startTimerHz (30);
 }
 
@@ -117,6 +125,40 @@ void TuraEditor::updateHistoryButtons()
 {
     undoSeedBtn.setEnabled (proc.canUndoSeed());
     redoSeedBtn.setEnabled (proc.canRedoSeed());
+}
+
+void TuraEditor::refreshStyleWarnings()
+{
+    const auto errors = proc.getStyleLoadErrors();
+    const int count = errors.size();
+
+    styleWarnBtn.setVisible (count > 0);
+    if (count > 0)
+    {
+        styleWarnBtn.setButtonText ((count == 1 ? juce::String ("1 style file was skipped - click for details")
+                                                : juce::String (count) + " style files were skipped - click for details"));
+        styleWarnBtn.setTooltip (errors.joinIntoString ("\n"));
+    }
+    else
+    {
+        styleWarnBtn.setTooltip ({});
+    }
+}
+
+void TuraEditor::showStyleErrors()
+{
+    const auto errors = proc.getStyleLoadErrors();
+    if (errors.isEmpty()) return;
+
+    juce::String message = errors.joinIntoString ("\n");
+    message << "\n\nStyle files are read from:\n" << StyleLibrary::getUserStylesDirectory().getFullPathName()
+            << "\n\nThe same details are written to Tura-style-errors.log in the folder above."
+            << "\nReopen the plugin after fixing the file(s).";
+
+    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                            "Tura: style files were skipped",
+                                            message,
+                                            "OK");
 }
 
 void TuraEditor::saveMidiWithDialog()
@@ -180,6 +222,12 @@ void TuraEditor::resized()
     top.removeFromLeft (10); playBtn.setBounds (top.removeFromLeft (64));
     top.removeFromLeft (6);  soundBtn.setBounds (top.removeFromLeft (68));
     top.removeFromLeft (10); infoLabel.setBounds (top);
+
+    if (styleWarnBtn.isVisible())
+    {
+        r.removeFromTop (6);
+        styleWarnBtn.setBounds (r.removeFromTop (22));
+    }
 
     r.removeFromTop (10);
     laneArea = r.removeFromTop (164);

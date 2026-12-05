@@ -5,7 +5,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  styles:
+    name: Style files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Styles/*.json against Schema/style.schema.json
+        run: |
+          python -m pip install --quiet jsonschema
+          python Scripts/validate_styles.py
+
   windows:
+    name: Plugin + unit tests (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,10 +33,15 @@ jobs:
           key: ${{ runner.os }}-juce-8.0.4-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure
-        run: cmake -B build -A x64 -DTURA_BUILD_STANDALONE=OFF
+        run: cmake -B build -A x64 -DTURA_BUILD_STANDALONE=OFF -DTURA_BUILD_TESTS=ON
 
       - name: Build
         run: cmake --build build --config Release --parallel
+
+      - name: Run unit tests
+        # --no-tests=error so a missing/skipped registration fails the build
+        # instead of passing silently.
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
       - name: Download & Run pluginval
         shell: pwsh

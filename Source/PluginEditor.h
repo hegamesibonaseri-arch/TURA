@@ -158,6 +158,8 @@ private:
     void timerCallback() override;
     void saveMidiWithDialog();
     void updateHistoryButtons();
+    void refreshStyleWarnings();
+    void showStyleErrors();
 
     TuraLookAndFeel lookAndFeel;
     TuraProcessor& proc;
@@ -168,6 +170,9 @@ private:
     juce::TextButton playBtn  { "Play" };
     juce::TextButton soundBtn { "Sound" };
     juce::Label infoLabel;
+
+    // Shown only when one or more style files were rejected; click for details.
+    juce::TextButton styleWarnBtn;
 
     juce::Slider energy, complexity, looseness, swing;
     juce::Label energyL, complexityL, loosenessL, swingL;
